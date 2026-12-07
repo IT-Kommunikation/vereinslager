@@ -1,0 +1,752 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>VereinsLager</title>
+<style>
+  :root {
+    --bg: #f3f1ea;
+    --surface: #ffffff;
+    --ink: #1f2a24;
+    --muted: #6b7a72;
+    --brand: #2e5e4e;
+    --brand-2: #e0772b;
+    --ok: #3d8b5a;
+    --warn: #d9a21b;
+    --bad: #c2453a;
+    --line: #dcd8cc;
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg); color: var(--ink);
+  }
+  header {
+    background: var(--brand); color: #fff; padding: 14px 20px;
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;
+    position: sticky; top: 0; z-index: 10;
+  }
+  header h1 { font-size: 20px; margin: 0; letter-spacing: .3px; }
+  header h1 span { color: var(--brand-2); }
+  nav { display: flex; gap: 6px; flex-wrap: wrap; padding: 10px 20px; background: #fff; border-bottom: 1px solid var(--line); }
+  nav button {
+    border: 1px solid var(--line); background: #fff; padding: 8px 14px; border-radius: 999px;
+    cursor: pointer; font-size: 14px; color: var(--ink);
+  }
+  nav button.active { background: var(--brand); color: #fff; border-color: var(--brand); }
+  main { padding: 20px; max-width: 1100px; margin: 0 auto; }
+  h2 { margin: 0 0 14px; font-size: 22px; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; margin-bottom: 14px; }
+  .grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+  .stats { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); margin-bottom: 18px; }
+  .stat { background: var(--surface); border-left: 5px solid var(--brand); border-radius: var(--radius); padding: 14px; }
+  .stat b { display: block; font-size: 26px; }
+  .stat small { color: var(--muted); }
+  .stat.warn { border-color: var(--warn); }
+  .stat.bad { border-color: var(--bad); }
+  .badge { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 12px; color: #fff; }
+  .b-ok { background: var(--ok); }
+  .b-warn { background: var(--warn); }
+  .b-bad { background: var(--bad); }
+  .b-info { background: var(--brand); }
+  .b-muted { background: var(--muted); }
+  form { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); align-items: end; }
+  label { font-size: 12px; color: var(--muted); display: grid; gap: 4px; }
+  input, select, textarea {
+    font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); width: 100%;
+  }
+  textarea { min-height: 60px; resize: vertical; }
+  .btn {
+    font: inherit; border: none; background: var(--brand); color: #fff; padding: 9px 14px; border-radius: 8px; cursor: pointer;
+  }
+  .btn.accent { background: var(--brand-2); }
+  .btn.ghost { background: #fff; color: var(--ink); border: 1px solid var(--line); }
+  .btn.danger { background: var(--bad); }
+  .btn.small { padding: 5px 9px; font-size: 13px; }
+  table { width: 100%; border-collapse: collapse; background: var(--surface); border-radius: var(--radius); overflow: hidden; }
+  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); font-size: 14px; vertical-align: top; }
+  th { background: #efece2; font-weight: 600; font-size: 13px; }
+  .scroll { overflow-x: auto; }
+  .actions { display: flex; gap: 6px; flex-wrap: wrap; }
+  .muted { color: var(--muted); font-size: 13px; }
+  .row { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin-bottom: 12px; }
+  .check { display: flex; gap: 8px; align-items: center; padding: 6px 0; }
+  .check input { width: auto; }
+  .check.done span { text-decoration: line-through; color: var(--muted); }
+  .progress { height: 8px; background: #e9e5d9; border-radius: 99px; overflow: hidden; margin: 6px 0 12px; }
+  .progress div { height: 100%; background: var(--ok); }
+  .empty { text-align: center; color: var(--muted); padding: 30px; }
+  .hidden { display: none !important; }
+  footer { text-align: center; color: var(--muted); font-size: 12px; padding: 30px 10px; }
+  @media (max-width: 600px) {
+    th, td { font-size: 13px; padding: 7px 6px; }
+    h2 { font-size: 19px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Verein<span>Lager</span></h1>
+  <div class="actions">
+    <button class="btn ghost small" onclick="exportData()">Export</button>
+    <label class="btn ghost small" style="display:inline-block;cursor:pointer;color:var(--ink)">
+      Import <input type="file" accept="application/json" onchange="importData(event)" style="display:none">
+    </label>
+  </div>
+</header>
+
+<nav id="nav">
+  <button data-view="dashboard" class="active">Übersicht</button>
+  <button data-view="inventar">Inventar</button>
+  <button data-view="zelte">Zelte</button>
+  <button data-view="dla">DLA</button>
+  <button data-view="vermietung">Vermietung</button>
+  <button data-view="events">Events</button>
+  <button data-view="pruefungen">Prüfungen</button>
+</nav>
+
+<main>
+
+  <!-- ÜBERSICHT -->
+  <section id="view-dashboard"></section>
+
+  <!-- INVENTAR -->
+  <section id="view-inventar" class="hidden">
+    <div class="row">
+      <h2 style="margin:0">Inventar (Lagerartikel)</h2>
+      <div class="actions">
+        <button class="btn" onclick="scanLookup()">📷 Barcode scannen</button>
+        <button class="btn accent" onclick="nfcLookup()">📡 NFC-Tag scannen</button>
+      </div>
+    </div>
+    <div class="card">
+      <form id="form-item" onsubmit="saveItem(event)">
+        <label>Name<input name="name" required placeholder="z. B. Biertischgarnitur"></label>
+        <label>EAN / Barcode
+          <div style="display:flex;gap:6px">
+            <input id="item-ean" name="ean" placeholder="z. B. 4006381333931" inputmode="numeric">
+            <button type="button" class="btn small" onclick="scanInto('item-ean')">📷</button>
+          </div>
+        </label>
+        <label>Kategorie
+          <select name="kategorie">
+            <option>Mobiliar</option><option>Geschirr</option><option>Technik</option>
+            <option>Verbrauchsmaterial</option><option>Deko</option><option>Sonstiges</option>
+          </select>
+        </label>
+        <label>Lagerort<input name="ort" placeholder="z. B. Halle Regal 3"></label>
+        <label>Bestand<input name="bestand" type="number" min="0" value="0" required></label>
+        <label>Mindestbestand<input name="min" type="number" min="0" value="0"></label>
+        <label>Notiz<input name="notiz"></label>
+        <button class="btn" type="submit">Artikel speichern</button>
+      </form>
+    </div>
+    <div class="row">
+      <input id="search-items" placeholder="Suchen …" oninput="renderItems()" style="max-width:300px">
+      <select id="filter-kat" onchange="renderItems()" style="max-width:220px">
+        <option value="">Alle Kategorien</option>
+        <option>Mobiliar</option><option>Geschirr</option><option>Technik</option>
+        <option>Verbrauchsmaterial</option><option>Deko</option><option>Sonstiges</option>
+      </select>
+    </div>
+    <div class="scroll"><table>
+      <thead><tr><th>Artikel</th><th>Kategorie</th><th>Lagerort</th><th>Bestand</th><th>Status</th><th></th></tr></thead>
+      <tbody id="tbody-items"></tbody>
+    </table></div>
+  </section>
+
+  <!-- ZELTE -->
+  <section id="view-zelte" class="hidden">
+    <h2>Zelte</h2>
+    <div class="card">
+      <form onsubmit="saveTent(event)">
+        <label>Bezeichnung<input name="name" required placeholder="z. B. Festzelt 10x20"></label>
+        <label>Größe<input name="groesse" placeholder="z. B. 10 x 20 m"></label>
+        <label>Kapazität (Personen)<input name="kapazitaet" type="number" min="0"></label>
+        <label>Status
+          <select name="status">
+            <option value="verfuegbar">Verfügbar</option>
+            <option value="vermietet">Vermietet</option>
+            <option value="wartung">In Wartung</option>
+          </select>
+        </label>
+        <label>Letzte Prüfung<input name="pruefung" type="date"></label>
+        <label>Notiz<input name="notiz"></label>
+        <button class="btn" type="submit">Zelt speichern</button>
+      </form>
+    </div>
+    <div class="scroll"><table>
+      <thead><tr><th>Zelt</th><th>Größe</th><th>Kapazität</th><th>Status</th><th>Letzte Prüfung</th><th></th></tr></thead>
+      <tbody id="tbody-tents"></tbody>
+    </table></div>
+  </section>
+
+  <!-- DLA -->
+  <section id="view-dla" class="hidden">
+    <h2>DLA (DurstLöschAnhänger)</h2>
+    <div class="card">
+      <div class="row">
+        <div>
+          <strong>Status</strong>
+          <div class="muted">Inhaltsprüfung und Einsatzbereitschaft</div>
+        </div>
+        <span id="dla-badge" class="badge b-muted">–</span>
+      </div>
+      <form onsubmit="saveDla(event)">
+        <label>Letzte Prüfung<input name="pruefung" type="date"></label>
+        <label>Nächste Prüfung<input name="naechste" type="date"></label>
+        <label>Kilometerstand<input name="km" type="number" min="0"></label>
+        <label>Standort<input name="ort" placeholder="z. B. Gerätehaus"></label>
+        <label>Notiz<input name="notiz"></label>
+        <button class="btn" type="submit">DLA-Daten speichern</button>
+      </form>
+    </div>
+    <div class="card">
+      <strong>Ausrüstung / Checkliste</strong>
+      <div class="muted">Vor und nach jedem Einsatz abhaken.</div>
+      <div class="progress"><div id="dla-progress" style="width:0%"></div></div>
+      <div id="dla-checklist"></div>
+      <div class="row" style="margin-top:10px">
+        <input id="dla-new" placeholder="Neuen Punkt hinzufügen">
+        <button class="btn small" onclick="addDlaItem()">Hinzufügen</button>
+        <button class="btn ghost small" onclick="resetDla()">Alle zurücksetzen</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- VERMIETUNG -->
+  <section id="view-vermietung" class="hidden">
+    <h2>Vermietung</h2>
+    <div class="card">
+      <form onsubmit="saveRental(event)">
+        <label>Mieter / Verein<input name="mieter" required></label>
+        <label>Telefon<input name="telefon"></label>
+        <label>Gegenstand
+          <select name="objekt" id="rent-objekt"></select>
+        </label>
+        <label>Anzahl<input name="anzahl" type="number" min="1" value="1"></label>
+        <label>Von<input name="von" type="date" required></label>
+        <label>Bis<input name="bis" type="date" required></label>
+        <label>Kaution (€)<input name="kaution" type="number" min="0" step="0.01"></label>
+        <label>Gebühr (€)<input name="gebuehr" type="number" min="0" step="0.01"></label>
+        <button class="btn" type="submit">Ausleihe anlegen</button>
+      </form>
+    </div>
+    <div class="scroll"><table>
+      <thead><tr><th>Mieter</th><th>Gegenstand</th><th>Zeitraum</th><th>Geld</th><th>Status</th><th></th></tr></thead>
+      <tbody id="tbody-rentals"></tbody>
+    </table></div>
+  </section>
+
+  <!-- EVENTS -->
+  <section id="view-events" class="hidden">
+    <h2>Eventvorbereitung</h2>
+    <div class="card">
+      <form onsubmit="saveEvent(event)">
+        <label>Event<input name="name" required placeholder="z. B. Sommerfest"></label>
+        <label>Datum<input name="datum" type="date" required></label>
+        <label>Ort<input name="ort"></label>
+        <label>Verantwortlich<input name="verantwortlich"></label>
+        <button class="btn" type="submit">Event anlegen</button>
+      </form>
+    </div>
+    <div id="events-list" class="grid"></div>
+  </section>
+
+  <!-- PRÜFUNGEN -->
+  <section id="view-pruefungen" class="hidden">
+    <h2>Prüfungen & Termine</h2>
+    <div class="card">
+      <form onsubmit="saveCheck(event)">
+        <label>Was wird geprüft?<input name="was" required placeholder="z. B. Zelt Festzelt 10x20, DLA"></label>
+        <label>Fällig am<input name="faellig" type="date" required></label>
+        <label>Notiz<input name="notiz"></label>
+        <button class="btn" type="submit">Termin speichern</button>
+      </form>
+    </div>
+    <div class="scroll"><table>
+      <thead><tr><th>Was</th><th>Fällig</th><th>Status</th><th></th></tr></thead>
+      <tbody id="tbody-checks"></tbody>
+    </table></div>
+  </section>
+
+</main>
+
+<div id="scanner" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:50;display:flex;align-items:center;justify-content:center;padding:20px">
+  <div style="background:#fff;border-radius:14px;padding:14px;width:min(420px,100%);display:grid;gap:10px">
+    <div class="row" style="margin:0"><strong id="scan-title">Barcode scannen</strong><button class="btn small danger" onclick="closeScanner()">×</button></div>
+    <video id="scan-video" playsinline muted style="width:100%;border-radius:10px;background:#000;max-height:50vh"></video>
+    <div id="scan-msg" class="muted"></div>
+    <div class="row" style="margin:0"><input id="scan-manual" placeholder="Code manuell eingeben"><button class="btn small" onclick="manualCode()">OK</button></div>
+  </div>
+</div>
+
+<footer>VereinsLager · lokal im Browser gespeichert · Regelmäßig exportieren!</footer>
+
+<script>
+const KEY = "vereinslager-v1";
+const DEFAULT_DLA = ["Pumpe – Funktionstest", "Schläuche vollständig", "Strahlrohr", "Verteiler", "Tank gefüllt", "Reifen & Luftdruck", "Beleuchtung", "Feuerlöscher", "Warnweste & Warndreieck", "Beschilderung / Kennzeichen", "Unterlegkeile", "Dokumentation im Anhänger"];
+
+let db = load();
+
+function load() {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw) return JSON.parse(raw);
+  } catch (e) {}
+  return {
+    items: [], tents: [], rentals: [], events: [], checks: [],
+    dla: { pruefung: "", naechste: "", km: "", ort: "Gerätehaus", notiz: "" },
+    dlaChecklist: DEFAULT_DLA.map(t => ({ text: t, done: false }))
+  };
+}
+function save() { localStorage.setItem(KEY, JSON.stringify(db)); render(); }
+function uid() { return Math.random().toString(36).slice(2, 10); }
+function fmt(d) { return d ? new Date(d + "T00:00:00").toLocaleDateString("de-DE") : "–"; }
+function today() { return new Date().toISOString().slice(0, 10); }
+function esc(s) { return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+function daysUntil(d) { return d ? Math.ceil((new Date(d + "T00:00:00") - new Date(today() + "T00:00:00")) / 86400000) : null; }
+
+// ---------- Navigation ----------
+document.querySelectorAll("#nav button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("#nav button").forEach(x => x.classList.remove("active"));
+  b.classList.add("active");
+  document.querySelectorAll("main > section").forEach(s => s.classList.add("hidden"));
+  document.getElementById("view-" + b.dataset.view).classList.remove("hidden");
+});
+
+// ---------- Inventar ----------
+function saveItem(e) {
+  e.preventDefault();
+  const f = Object.fromEntries(new FormData(e.target));
+  db.items.push({ id: uid(), name: f.name, ean: (f.ean || "").trim(), nfc: "", kategorie: f.kategorie, ort: f.ort, bestand: +f.bestand, min: +f.min, notiz: f.notiz });
+  e.target.reset(); save();
+}
+function changeStock(id, delta) {
+  const it = db.items.find(i => i.id === id);
+  if (it) { it.bestand = Math.max(0, it.bestand + delta); save(); }
+}
+function delItem(id) { if (confirm("Artikel löschen?")) { db.items = db.items.filter(i => i.id !== id); save(); } }
+function renderItems() {
+  const q = (document.getElementById("search-items")?.value || "").toLowerCase();
+  const kat = document.getElementById("filter-kat")?.value || "";
+  const list = db.items.filter(i => (!kat || i.kategorie === kat) && (i.name + i.ort).toLowerCase().includes(q));
+  const tb = document.getElementById("tbody-items");
+  if (!list.length) { tb.innerHTML = `<tr><td colspan="6" class="empty">Keine Artikel.</td></tr>`; return; }
+  tb.innerHTML = list.map(i => {
+    const low = i.bestand <= i.min;
+    return `<tr>
+      <td><strong>${esc(i.name)}</strong><div class="muted">${i.ean ? "EAN " + esc(i.ean) + " · " : ""}${i.nfc ? "NFC ✓ · " : ""}${esc(i.notiz)}</div></td>
+      <td>${esc(i.kategorie)}</td><td>${esc(i.ort)}</td>
+      <td><b>${i.bestand}</b></td>
+      <td>${low ? '<span class="badge b-bad">Nachbestellen</span>' : '<span class="badge b-ok">OK</span>'}</td>
+      <td class="actions">
+        <button class="btn small ghost" title="NFC-Tag verknüpfen" onclick="nfcLink('${i.id}')">📡</button>
+        <button class="btn small ghost" onclick="changeStock('${i.id}',-1)">−</button>
+        <button class="btn small" onclick="changeStock('${i.id}',1)">+</button>
+        <button class="btn small danger" onclick="delItem('${i.id}')">×</button>
+      </td></tr>`;
+  }).join("");
+}
+
+// ---------- Zelte ----------
+function saveTent(e) {
+  e.preventDefault();
+  const f = Object.fromEntries(new FormData(e.target));
+  db.tents.push({ id: uid(), name: f.name, groesse: f.groesse, kapazitaet: f.kapazitaet, status: f.status, pruefung: f.pruefung, notiz: f.notiz });
+  e.target.reset(); save();
+}
+function setTentStatus(id, s) { const t = db.tents.find(x => x.id === id); if (t) { t.status = s; save(); } }
+function delTent(id) { if (confirm("Zelt löschen?")) { db.tents = db.tents.filter(t => t.id !== id); save(); } }
+const TENT_STATUS = { verfuegbar: ["Verfügbar", "b-ok"], vermietet: ["Vermietet", "b-info"], wartung: ["In Wartung", "b-warn"] };
+function renderTents() {
+  const tb = document.getElementById("tbody-tents");
+  if (!db.tents.length) { tb.innerHTML = `<tr><td colspan="6" class="empty">Noch keine Zelte erfasst.</td></tr>`; return; }
+  tb.innerHTML = db.tents.map(t => {
+    const [label, cls] = TENT_STATUS[t.status] || ["–", "b-muted"];
+    return `<tr>
+      <td><strong>${esc(t.name)}</strong><div class="muted">${esc(t.notiz)}</div></td>
+      <td>${esc(t.groesse)}</td><td>${esc(t.kapazitaet)}</td>
+      <td><span class="badge ${cls}">${label}</span></td>
+      <td>${fmt(t.pruefung)}</td>
+      <td class="actions">
+        <select onchange="setTentStatus('${t.id}', this.value)" style="width:auto">
+          ${Object.entries(TENT_STATUS).map(([k, v]) => `<option value="${k}" ${k === t.status ? "selected" : ""}>${v[0]}</option>`).join("")}
+        </select>
+        <button class="btn small danger" onclick="delTent('${t.id}')">×</button>
+      </td></tr>`;
+  }).join("");
+}
+
+// ---------- DLA ----------
+function saveDla(e) {
+  e.preventDefault();
+  const f = Object.fromEntries(new FormData(e.target));
+  db.dla = { ...db.dla, ...f };
+  save();
+}
+function toggleDla(i) { db.dlaChecklist[i].done = !db.dlaChecklist[i].done; save(); }
+function addDlaItem() {
+  const v = document.getElementById("dla-new").value.trim();
+  if (v) { db.dlaChecklist.push({ text: v, done: false }); save(); }
+}
+function delDlaItem(i) { db.dlaChecklist.splice(i, 1); save(); }
+function resetDla() { db.dlaChecklist.forEach(c => c.done = false); save(); }
+function renderDla() {
+  const d = db.dla;
+  const dl = daysUntil(d.naechste);
+  const badge = document.getElementById("dla-badge");
+  if (!d.naechste) { badge.className = "badge b-muted"; badge.textContent = "Kein Termin"; }
+  else if (dl < 0) { badge.className = "badge b-bad"; badge.textContent = "Prüfung überfällig"; }
+  else if (dl <= 30) { badge.className = "badge b-warn"; badge.textContent = "Prüfung in " + dl + " Tagen"; }
+  else { badge.className = "badge b-ok"; badge.textContent = "In Ordnung"; }
+
+  const done = db.dlaChecklist.filter(c => c.done).length;
+  const total = db.dlaChecklist.length || 1;
+  document.getElementById("dla-progress").style.width = (done / total * 100) + "%";
+  document.getElementById("dla-checklist").innerHTML = db.dlaChecklist.map((c, i) => `
+    <div class="check ${c.done ? "done" : ""}">
+      <input type="checkbox" ${c.done ? "checked" : ""} onchange="toggleDla(${i})">
+      <span style="flex:1">${esc(c.text)}</span>
+      <button class="btn small danger" onclick="delDlaItem(${i})">×</button>
+    </div>`).join("");
+  const form = document.querySelector("#view-dla form");
+  if (form && document.activeElement?.tagName !== "INPUT") {
+    form.pruefung.value = d.pruefung || "";
+    form.naechste.value = d.naechste || "";
+    form.km.value = d.km || "";
+    form.ort.value = d.ort || "";
+    form.notiz.value = d.notiz || "";
+  }
+}
+
+// ---------- Vermietung ----------
+function overlaps(a, b) { return a.von <= b.bis && b.von <= a.bis; }
+function saveRental(e) {
+  e.preventDefault();
+  const f = Object.fromEntries(new FormData(e.target));
+  const [type, id] = f.objekt.split(":");
+  if (f.bis < f.von) return alert("Enddatum liegt vor dem Startdatum.");
+  const pool = type === "tent" ? db.tents : db.items;
+  const obj = pool.find(x => x.id === id);
+  if (!obj) return alert("Bitte Gegenstand wählen.");
+  if (type === "item") {
+    const busy = db.rentals.filter(r => r.typ === "item" && r.objId === id && !r.zurueck && overlaps(r, f))
+      .reduce((s, r) => s + r.anzahl, 0);
+    if (busy + +f.anzahl > obj.bestand) return alert(`Nicht genug verfügbar. Frei im Zeitraum: ${Math.max(0, obj.bestand - busy)}`);
+  } else {
+    const conflict = db.rentals.some(r => r.typ === "tent" && r.objId === id && !r.zurueck && overlaps(r, f));
+    if (conflict) return alert("Zelt ist in diesem Zeitraum bereits vermietet.");
+  }
+  db.rentals.push({ id: uid(), typ: type, objId: id, objName: obj.name, mieter: f.mieter, telefon: f.telefon,
+    anzahl: +f.anzahl || 1, von: f.von, bis: f.bis, kaution: +f.kaution || 0, gebuehr: +f.gebuehr || 0,
+    kautionZurueck: false, zurueck: false });
+  e.target.reset(); save();
+}
+function toggleRental(id, field) { const r = db.rentals.find(x => x.id === id); if (r) { r[field] = !r[field]; save(); } }
+function delRental(id) { if (confirm("Ausleihe löschen?")) { db.rentals = db.rentals.filter(r => r.id !== id); save(); } }
+function renderRentals() {
+  const sel = document.getElementById("rent-objekt");
+  const cur = sel.value;
+  sel.innerHTML = `<optgroup label="Zelte">${db.tents.map(t => `<option value="tent:${t.id}">${esc(t.name)}</option>`).join("")}</optgroup>
+    <optgroup label="Inventar">${db.items.map(i => `<option value="item:${i.id}">${esc(i.name)} (${i.bestand})</option>`).join("")}</optgroup>`;
+  if (cur) sel.value = cur;
+
+  const tb = document.getElementById("tbody-rentals");
+  if (!db.rentals.length) { tb.innerHTML = `<tr><td colspan="6" class="empty">Keine Ausleihen.</td></tr>`; return; }
+  tb.innerHTML = [...db.rentals].sort((a, b) => a.von.localeCompare(b.von)).map(r => {
+    const status = r.zurueck ? '<span class="badge b-ok">Zurück</span>'
+      : r.bis < today() ? '<span class="badge b-bad">Überfällig</span>'
+      : r.von <= today() ? '<span class="badge b-info">Unterwegs</span>'
+      : '<span class="badge b-muted">Geplant</span>';
+    return `<tr>
+      <td><strong>${esc(r.mieter)}</strong><div class="muted">${esc(r.telefon)}</div></td>
+      <td>${esc(r.objName)} ${r.typ === "item" ? "× " + r.anzahl : ""}</td>
+      <td>${fmt(r.von)} – ${fmt(r.bis)}</td>
+      <td>Kaution ${r.kaution.toFixed(2)} € ${r.kautionZurueck ? "✓" : ""}<div class="muted">Gebühr ${r.gebuehr.toFixed(2)} €</div></td>
+      <td>${status}</td>
+      <td class="actions">
+        <button class="btn small ghost" onclick="toggleRental('${r.id}','zurueck')">${r.zurueck ? "Rückgabe rückgängig" : "Zurückgegeben"}</button>
+        <button class="btn small ghost" onclick="toggleRental('${r.id}','kautionZurueck')">Kaution ${r.kautionZurueck ? "offen" : "zurück"}</button>
+        <button class="btn small danger" onclick="delRental('${r.id}')">×</button>
+      </td></tr>`;
+  }).join("");
+}
+
+// ---------- Events ----------
+function saveEvent(e) {
+  e.preventDefault();
+  const f = Object.fromEntries(new FormData(e.target));
+  db.events.push({ id: uid(), name: f.name, datum: f.datum, ort: f.ort, verantwortlich: f.verantwortlich,
+    todos: [
+      { text: "Zelte & Bestuhlung reservieren", done: false },
+      { text: "Material aus dem Lager zusammenstellen", done: false },
+      { text: "DLA / Technik prüfen", done: false },
+      { text: "Helfer einteilen", done: false },
+      { text: "Ausleihen im Vermietungsbereich eintragen", done: false },
+      { text: "Aufbau-Termin festlegen", done: false },
+      { text: "Abbau & Rückgabe organisieren", done: false }
+    ] });
+  e.target.reset(); save();
+}
+function toggleEventTodo(eid, i) { const ev = db.events.find(x => x.id === eid); if (ev) { ev.todos[i].done = !ev.todos[i].done; save(); } }
+function addEventTodo(eid) {
+  const v = prompt("Neue Aufgabe:");
+  if (v) { db.events.find(x => x.id === eid).todos.push({ text: v, done: false }); save(); }
+}
+function delEvent(id) { if (confirm("Event löschen?")) { db.events = db.events.filter(e => e.id !== id); save(); } }
+function renderEvents() {
+  const el = document.getElementById("events-list");
+  if (!db.events.length) { el.innerHTML = `<div class="empty card">Noch keine Events.</div>`; return; }
+  el.innerHTML = [...db.events].sort((a, b) => a.datum.localeCompare(b.datum)).map(ev => {
+    const done = ev.todos.filter(t => t.done).length;
+    const pct = ev.todos.length ? done / ev.todos.length * 100 : 0;
+    const dl = daysUntil(ev.datum);
+    const badge = dl < 0 ? '<span class="badge b-muted">Vorbei</span>' : dl <= 14 ? `<span class="badge b-warn">in ${dl} Tagen</span>` : `<span class="badge b-info">in ${dl} Tagen</span>`;
+    return `<div class="card">
+      <div class="row"><strong>${esc(ev.name)}</strong>${badge}</div>
+      <div class="muted">${fmt(ev.datum)} · ${esc(ev.ort)} · ${esc(ev.verantwortlich)}</div>
+      <div class="progress"><div style="width:${pct}%"></div></div>
+      ${ev.todos.map((t, i) => `<label class="check ${t.done ? "done" : ""}" style="display:flex;grid-template-columns:none">
+        <input type="checkbox" ${t.done ? "checked" : ""} onchange="toggleEventTodo('${ev.id}',${i})"><span>${esc(t.text)}</span></label>`).join("")}
+      <div class="actions" style="margin-top:10px">
+        <button class="btn small ghost" onclick="addEventTodo('${ev.id}')">+ Aufgabe</button>
+        <button class="btn small danger" onclick="delEvent('${ev.id}')">Löschen</button>
+      </div></div>`;
+  }).join("");
+}
+
+// ---------- Prüfungen ----------
+function saveCheck(e) {
+  e.preventDefault();
+  const f = Object.fromEntries(new FormData(e.target));
+  db.checks.push({ id: uid(), was: f.was, faellig: f.faellig, notiz: f.notiz, erledigt: false });
+  e.target.reset(); save();
+}
+function toggleCheck(id) { const c = db.checks.find(x => x.id === id); if (c) { c.erledigt = !c.erledigt; save(); } }
+function delCheck(id) { db.checks = db.checks.filter(c => c.id !== id); save(); }
+function renderChecks() {
+  const tb = document.getElementById("tbody-checks");
+  if (!db.checks.length) { tb.innerHTML = `<tr><td colspan="4" class="empty">Keine Termine.</td></tr>`; return; }
+  tb.innerHTML = [...db.checks].sort((a, b) => a.faellig.localeCompare(b.faellig)).map(c => {
+    const dl = daysUntil(c.faellig);
+    const st = c.erledigt ? '<span class="badge b-ok">Erledigt</span>'
+      : dl < 0 ? '<span class="badge b-bad">Überfällig</span>'
+      : dl <= 30 ? `<span class="badge b-warn">in ${dl} Tagen</span>`
+      : '<span class="badge b-muted">Geplant</span>';
+    return `<tr><td><strong>${esc(c.was)}</strong><div class="muted">${esc(c.notiz)}</div></td>
+      <td>${fmt(c.faellig)}</td><td>${st}</td>
+      <td class="actions"><button class="btn small ghost" onclick="toggleCheck('${c.id}')">${c.erledigt ? "Wieder öffnen" : "Erledigt"}</button>
+      <button class="btn small danger" onclick="delCheck('${c.id}')">×</button></td></tr>`;
+  }).join("");
+}
+
+// ---------- Übersicht ----------
+function renderDashboard() {
+  const low = db.items.filter(i => i.bestand <= i.min).length;
+  const activeRentals = db.rentals.filter(r => !r.zurueck && r.von <= today() && r.bis >= today()).length;
+  const overdue = db.rentals.filter(r => !r.zurueck && r.bis < today()).length;
+  const upcomingEvents = db.events.filter(e => { const d = daysUntil(e.datum); return d >= 0 && d <= 30; });
+  const dueChecks = db.checks.filter(c => !c.erledigt && daysUntil(c.faellig) <= 30);
+  const tentsFree = db.tents.filter(t => t.status === "verfuegbar").length;
+
+  document.getElementById("view-dashboard").innerHTML = `
+    <h2>Übersicht</h2>
+    <div class="stats">
+      <div class="stat"><b>${db.items.length}</b><small>Lagerartikel</small></div>
+      <div class="stat ${low ? "bad" : ""}"><b>${low}</b><small>Nachbestellen</small></div>
+      <div class="stat"><b>${tentsFree}/${db.tents.length}</b><small>Zelte verfügbar</small></div>
+      <div class="stat"><b>${activeRentals}</b><small>Aktive Ausleihen</small></div>
+      <div class="stat ${overdue ? "bad" : ""}"><b>${overdue}</b><small>Überfällige Rückgaben</small></div>
+      <div class="stat ${dueChecks.length ? "warn" : ""}"><b>${dueChecks.length}</b><small>Prüfungen (30 Tage)</small></div>
+    </div>
+    <div class="grid">
+      <div class="card"><strong>Nächste Events</strong>
+        ${upcomingEvents.length ? upcomingEvents.map(e => `<div class="check">${fmt(e.datum)} – ${esc(e.name)}</div>`).join("") : '<div class="muted">Keine Events in den nächsten 30 Tagen.</div>'}
+      </div>
+      <div class="card"><strong>DLA</strong>
+        <div class="muted">Nächste Prüfung: ${fmt(db.dla.naechste)}</div>
+        <div class="muted">Checkliste: ${db.dlaChecklist.filter(c => c.done).length}/${db.dlaChecklist.length}</div>
+      </div>
+      <div class="card"><strong>Nachbestellen</strong>
+        ${low ? db.items.filter(i => i.bestand <= i.min).map(i => `<div class="check">${esc(i.name)} – ${i.bestand} (min. ${i.min})</div>`).join("") : '<div class="muted">Alles im grünen Bereich.</div>'}
+      </div>
+    </div>`;
+}
+
+// ---------- Export / Import ----------
+function exportData() {
+  const blob = new Blob([JSON.stringify(db, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "vereinslager-" + today() + ".json";
+  a.click();
+}
+function importData(ev) {
+  const file = ev.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const data = JSON.parse(reader.result);
+      if (!data.items || !data.rentals) throw new Error();
+      if (confirm("Aktuelle Daten werden durch die Datei ersetzt. Fortfahren?")) { db = data; save(); }
+    } catch (e) { alert("Datei konnte nicht gelesen werden."); }
+  };
+  reader.readAsText(file);
+}
+
+// ---------- Scanner (Kamera / Barcode) ----------
+let scanStream = null, scanTimer = null, scanCb = null, zxReader = null, nfcAbort = null;
+
+function loadZxing() {
+  // Fallback für Browser ohne BarcodeDetector (z. B. Firefox, iOS Safari)
+  if (window.ZXing) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const s = document.createElement("script");
+    s.src = "https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js";
+    s.onload = resolve;
+    s.onerror = () => reject(new Error("ZXing konnte nicht geladen werden (Internet nötig)."));
+    document.head.appendChild(s);
+  });
+}
+
+function openModal(title, msg, showVideo) {
+  document.getElementById("scan-title").textContent = title;
+  document.getElementById("scan-msg").textContent = msg;
+  document.getElementById("scan-video").style.display = showVideo ? "block" : "none";
+  document.getElementById("scan-manual").value = "";
+  document.getElementById("scanner").classList.remove("hidden");
+}
+
+async function openBarcodeScanner(cb) {
+  scanCb = cb;
+  openModal("Barcode scannen", "Barcode in den Rahmen halten …", true);
+  const video = document.getElementById("scan-video");
+  try {
+    scanStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+    video.srcObject = scanStream;
+    await video.play();
+  } catch (e) {
+    document.getElementById("scan-msg").textContent = "Keine Kamera verfügbar – bitte Code manuell eingeben.";
+    return;
+  }
+  if ("BarcodeDetector" in window) {
+    const det = new BarcodeDetector({ formats: ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "qr_code"] });
+    scanTimer = setInterval(async () => {
+      try {
+        const codes = await det.detect(video);
+        if (codes.length) finish(codes[0].rawValue);
+      } catch (e) {}
+    }, 300);
+  } else {
+    try {
+      await loadZxing();
+      zxReader = new ZXing.BrowserMultiFormatReader();
+      zxReader.decodeFromVideoElement(video, (result) => { if (result) finish(result.getText()); });
+    } catch (e) {
+      document.getElementById("scan-msg").textContent = e.message + " Bitte Code manuell eingeben.";
+    }
+  }
+}
+
+function finish(code) {
+  const cb = scanCb;
+  closeScanner();
+  if (cb) cb(code);
+}
+
+function manualCode() {
+  const v = document.getElementById("scan-manual").value.trim();
+  if (v) finish(v);
+}
+
+function closeScanner() {
+  clearInterval(scanTimer); scanTimer = null;
+  if (zxReader) { try { zxReader.reset(); } catch (e) {} zxReader = null; }
+  if (scanStream) { scanStream.getTracks().forEach(t => t.stop()); scanStream = null; }
+  if (nfcAbort) { nfcAbort.abort(); nfcAbort = null; }
+  const v = document.getElementById("scan-video");
+  v.srcObject = null;
+  scanCb = null;
+  document.getElementById("scanner").classList.add("hidden");
+}
+
+function scanInto(inputId) {
+  openBarcodeScanner(code => { document.getElementById(inputId).value = code; });
+}
+
+function scanLookup() {
+  openBarcodeScanner(code => {
+    const it = db.items.find(i => i.ean === code);
+    if (it) {
+      it.bestand += 1; save();
+      alert(`${it.name}: +1 gebucht (Bestand jetzt ${it.bestand})`);
+    } else if (confirm(`Code ${code} ist noch nicht im Lager. Neuen Artikel anlegen?`)) {
+      showView("inventar");
+      document.getElementById("item-ean").value = code;
+      document.querySelector("#view-inventar input[name=name]").focus();
+    }
+  });
+}
+
+// ---------- NFC (Web NFC, nur Chrome auf Android) ----------
+async function nfcScan(cb) {
+  if (!("NDEFReader" in window)) {
+    alert("NFC geht nur in Chrome auf einem Android-Handy (Web NFC). Auf dem PC/iPhone nicht verfügbar.");
+    return;
+  }
+  openModal("NFC-Tag scannen", "Handy an den NFC-Tag halten …", false);
+  nfcAbort = new AbortController();
+  try {
+    const reader = new NDEFReader();
+    await reader.scan({ signal: nfcAbort.signal });
+    reader.onreading = (e) => { const serial = e.serialNumber; closeScanner(); cb(serial); };
+    reader.onreadingerror = () => { document.getElementById("scan-msg").textContent = "Tag nicht lesbar, nochmal versuchen."; };
+  } catch (e) {
+    closeScanner();
+    alert("NFC-Fehler: " + e.message);
+  }
+}
+
+function nfcLookup() {
+  nfcScan(serial => {
+    const it = db.items.find(i => i.nfc === serial);
+    if (!it) return alert("Dieser NFC-Tag ist keinem Artikel zugeordnet. Bitte zuerst über das 📡-Symbol beim Artikel verknüpfen.");
+    it.bestand += 1; save();
+    alert(`${it.name}: +1 gebucht (Bestand jetzt ${it.bestand})`);
+  });
+}
+
+function nfcLink(id) {
+  const it = db.items.find(i => i.id === id);
+  if (!it) return;
+  nfcScan(serial => {
+    const other = db.items.find(i => i.nfc === serial && i.id !== id);
+    if (other && !confirm(`Tag ist bereits bei „${other.name}“. Umzuordnen?`)) return;
+    if (other) other.nfc = "";
+    it.nfc = serial; save();
+    alert(`NFC-Tag mit „${it.name}“ verknüpft.`);
+  });
+}
+
+function showView(name) {
+  document.querySelector(`#nav button[data-view="${name}"]`).click();
+}
+
+function render() {
+  renderDashboard();
+  renderItems();
+  renderTents();
+  renderDla();
+  renderRentals();
+  renderEvents();
+  renderChecks();
+}
+render();
+</script>
+</body>
+</html>
